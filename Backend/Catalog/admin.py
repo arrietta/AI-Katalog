@@ -45,7 +45,7 @@ class BrandAdmin(admin.ModelAdmin):
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
     list_display = ('id', 'name', 'sub_category', 'brand_name', 'popularity', 'like_count')
-    search_fields = ('name', 'brand_name', 'sub_category__name')
+    search_fields = ('name', 'brand_name__name', 'sub_category__name')
     list_filter = ('sub_category__category', 'sub_category', 'brand_name')
     inlines = [MarketplaceInline]
 
@@ -57,7 +57,7 @@ class ProductAdmin(admin.ModelAdmin):
             'fields': ('sub_category', 'brand_name')
         }),
         ('Дополнительно', {
-            'fields': ('popularity', 'like_count', 'characteristics')
+            'fields': ('popularity', 'like_count')
         }),
     )
 
@@ -71,8 +71,6 @@ class ProductAdmin(admin.ModelAdmin):
 @admin.register(Favorite)
 class FavoriteAdmin(admin.ModelAdmin):
     list_display = ('user', 'product')
-    search_fields = ('user__email', 'product__name')
-    autocomplete_fields = ('user', 'product')
 
 
 @admin.register(Review)

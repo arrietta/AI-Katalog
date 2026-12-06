@@ -22,9 +22,16 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/5.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
-SECRET_KEY = 'django-insecure-3f7h+f=#epzz$*i5z6wm5&car*)*0hp#^sp944n^9)yh56ee1m'
-OPENAI_ASSISTANT_ID = os.getenv("OPENAI_ASSISTANT_ID")
+SECRET_KEY = os.getenv("SECRET_KEY") or 'django-insecure-3f7h+f=#epzz$*i5z6wm5&car*)*0hp#^sp944n^9)yh56ee1m'
+
+# Local AI assistant (Ollama + RAG over the product catalog)
+OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434")
+OLLAMA_CHAT_MODEL = os.getenv("OLLAMA_CHAT_MODEL", "qwen3:4b-instruct-2507-q4_K_M")
+OLLAMA_EMBED_MODEL = os.getenv("OLLAMA_EMBED_MODEL", "bge-m3")
+# Query embeddings on CPU leave the 4 GB of VRAM to the chat model.
+OLLAMA_EMBED_ON_CPU = os.getenv("OLLAMA_EMBED_ON_CPU", "1") == "1"
+RAG_INDEX_PATH = BASE_DIR / "assistant" / "rag_index.npz"
+RAG_TOP_K = int(os.getenv("RAG_TOP_K", "8"))
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
@@ -49,7 +56,8 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     "web.apps.WebConfig",
     "assistant.apps.AiAssistentConfig",
-    "Catalog.apps.CatalogConfig"
+    "Catalog.apps.CatalogConfig",
+    "corsheaders",
 ]
 
 MIDDLEWARE = [
@@ -63,9 +71,33 @@ MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
 ]
 
+CSRF_TRUSTED_ORIGINS = [
+    "https://localhost:5173",
+]
+
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",
 ]
+
+APPEND_SLASH = True
+
+CORS_ALLOW_HEADERS = [
+    "accept",
+    "referer",
+    "accept-encoding",
+    "authorization",
+    "content-type",
+    "dnt",
+    "origin",
+    "user-agent",
+    "x-csrftoken",
+    "x-sessionid",
+    "x-requested-with"
+]
+
+CORS_EXPOSE_HEADERS = ['Set-Cookie']
+CORS_ALLOW_CREDENTIALS = True
+CORS_ALLOW_ALL_ORIGINS = True
 
 ROOT_URLCONF = 'AI_Agregator.urls'
 
@@ -161,8 +193,8 @@ EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 EMAIL_HOST = "smtp.zoho.com"
 EMAIL_PORT = 465
 EMAIL_USE_SSL = True
-EMAIL_HOST_USER = "gigachad13@zohomail.com"
-EMAIL_HOST_PASSWORD = "Eldosk0204"
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
 
 DJOSER = {

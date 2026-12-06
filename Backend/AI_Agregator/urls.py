@@ -3,6 +3,8 @@ from django.urls import path, include
 from drf_yasg.views import get_schema_view
 from drf_yasg import openapi
 
+import Catalog
+
 schema_view = get_schema_view(
     openapi.Info(
         title="My API",
@@ -25,4 +27,7 @@ urlpatterns = [
     path("web/", include("web.urls")),
     path("assistant/", include("assistant.urls")),
     path("catalog/", include("Catalog.urls")),
+    path("api/identification/", Catalog.views.identification),
+    path("api/csrf/", Catalog.views.get_csrf_token),
+
 ]

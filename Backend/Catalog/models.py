@@ -57,14 +57,14 @@ class Specification(models.Model):
 
 
 class Favorite(models.Model):
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='favorites', on_delete=models.CASCADE)
+    user = models.CharField(max_length=255, default="")
     product = models.ForeignKey(Product, related_name='favorited_by', on_delete=models.CASCADE)
 
     class Meta:
         unique_together = ('user', 'product')
 
     def __str__(self):
-        return f"{self.user.username} - {self.product.name}"
+        return f"{self.user} - {self.product.name}"
 
 
 class Review(models.Model):

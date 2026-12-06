@@ -62,9 +62,9 @@ def load_json_to_db(file_path):
         for product in data:
             # Вставляем основной продукт
             cursor.execute('''
-                INSERT OR REPLACE INTO products (product_id, title, price, image_url, description)
-                VALUES (?, ?, ?, ?, ?)
-            ''', (product['product_id'], product['title'], product['price'], product['image_url'], product['description']))
+                INSERT OR REPLACE INTO products (product_id, title, price, image_url, description, product_url)
+                VALUES (?, ?, ?, ?, ?, ?)
+            ''', (product['product_id'], product['title'], product['price'], product['image_url'], product['description'], product['url']))
 
             # Вставляем спецификации
             for spec_name, spec_value in product['specifications'].items():

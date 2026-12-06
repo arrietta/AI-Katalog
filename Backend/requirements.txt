@@ -1,0 +1,14 @@
+Django==6.1.4
+djangorestframework==3.18.3
+djangorestframework_simplejwt==5.5.1
+django-filter==26.2
+django-cors-headers==4.9.0
+django-jazzmin==4.0.0
+djoser==2.3.5
+drf-yasg==1.21.18
+channels==4.3.2
+daphne==4.2.3
+python-dotenv==1.2.4
+setuptools==84.2.1
+httpx==0.29.0
+numpy==2.5.5

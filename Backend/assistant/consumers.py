@@ -1,48 +1,76 @@
 import json
-import openai
-from django.conf import settings
+import logging
+
+import httpx
 from channels.generic.websocket import AsyncWebsocketConsumer
+
+from .rag.ollama import OllamaError
+from .rag.pipeline import Conversation, run_turn
+
+logger = logging.getLogger(__name__)
+
+MAX_MESSAGE_LENGTH = 2000
 
 
 class ChatConsumer(AsyncWebsocketConsumer):
+    """
+    Client -> server: {"message": "..."}, {"type": "reset"},
+                      {"type": "restore", "history": [{"role", "content"}]} (dialogue saved in the browser)
+    Server -> client: {"type": "start"}, {"type": "candidates", "products": [{"id", "name"}]},
+                      {"type": "delta", "text"}, {"type": "done", "text", "product_ids"},
+                      {"type": "error", "message"}
+    """
+
     async def connect(self):
+        self.conversation = Conversation()
+        self.client = httpx.AsyncClient()
+        self.busy = False
         await self.accept()
-        self.thread_id = None
 
-    async def receive(self, text_data):
-        data = json.loads(text_data)
-        user_message = data["message"]
+    async def disconnect(self, code):
+        await self.client.aclose()
 
-        if not self.thread_id:
-            self.thread_id = await self.create_openai_thread()
+    async def send_json(self, data):
+        await self.send(text_data=json.dumps(data, ensure_ascii=False))
 
-        response = await self.send_message_to_openai(self.thread_id, user_message)
+    async def receive(self, text_data=None, bytes_data=None):
+        try:
+            data = json.loads(text_data or "{}")
+        except json.JSONDecodeError:
+            return
 
-        await self.send(text_data=json.dumps({"message": response}))
+        if data.get("type") == "reset":
+            self.conversation.reset()
+            return
+        if data.get("type") == "restore":
+            self.conversation.restore(data.get("history"))
+            return
 
-    async def create_openai_thread(self):
-        client = openai.OpenAI(api_key=settings.OPENAI_API_KEY)
-        thread = client.beta.threads.create()
-        return thread.id  # Возвращаем уникальный thread_id
+        message = str(data.get("message", "")).strip()[:MAX_MESSAGE_LENGTH]
+        if not message or self.busy:
+            return
 
-    async def send_message_to_openai(self, thread_id, message):
-        client = openai.OpenAI(api_key=settings.OPENAI_API_KEY)
+        self.busy = True
+        await self.send_json({"type": "start"})
+        try:
+            async for event in run_turn(self.conversation, self.client, message):
+                await self.send_json(event)
+        except (OllamaError, httpx.HTTPError) as exc:
+            logger.warning("Assistant unavailable: %s", exc)
+            await self.send_json({"type": "error", "message": self.error_text(exc)})
+        except Exception:
+            logger.exception("Assistant turn failed")
+            await self.send_json({"type": "error", "message": "Что-то пошло не так. Попробуйте ещё раз."})
+        finally:
+            self.busy = False
 
-        client.beta.threads.messages.create(
-            thread_id=thread_id,
-            role="user",
-            content=message
-        )
-
-        run = client.beta.threads.runs.create(
-            thread_id=thread_id,
-            assistant_id=settings.OPENAI_ASSISTANT_ID
-        )
-
-        while True:
-            run_status = client.beta.threads.runs.retrieve(thread_id=thread_id, run_id=run.id)
-            if run_status.status == "completed":
-                break
-
-        messages = client.beta.threads.messages.list(thread_id=thread_id)
-        return messages.data[0].content[0].text.value if messages.data else "Ошибка получения ответа"
+    @staticmethod
+    def error_text(exc):
+        if isinstance(exc, httpx.ConnectError):
+            return "Локальная модель недоступна: запустите Ollama и попробуйте снова."
+        text = str(exc)
+        if "index is missing" in text:
+            return "Индекс товаров не построен. Выполните: python manage.py build_rag_index"
+        if "not found" in text and "model" in text:
+            return f"Модель не скачана. {text}"
+        return "Ассистент временно недоступен. Попробуйте ещё раз."

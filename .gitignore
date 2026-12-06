@@ -15,6 +15,7 @@ downloads/
 eggs/
 .eggs/
 lib/
+!Frontend/src/lib/
 lib64/
 parts/
 sdist/
@@ -174,3 +175,7 @@ secrets.json
 *~
 Thumbs.db
 ehthumbs.db
+
+# Local AI assistant
+Backend/assistant/rag_index.npz
+Backend/.venv-broken-py310/
